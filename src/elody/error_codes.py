@@ -96,6 +96,7 @@ class ErrorCode(Enum):
 
     # External Services
     SERVICE_UNAVAILABLE = ("8001", [])
+    EXTERNAL_SERVICE_UNAVAILABLE = ("8002", ["service"])
 
     # Arches error codes
     ARCHES_ERROR = ("11000", ["error"])
