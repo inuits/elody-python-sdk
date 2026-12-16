@@ -115,6 +115,7 @@ def __instantiate_authentication_policy(policy_module_name, policy, logger):
     if policy_module_name == "token_based_policies.authlib_flask_oauth2_policy":
         token_schema = __load_token_schema()
         allowed_issuers = os.getenv("ALLOWED_ISSUERS")
+        allowed_client_ids = os.getenv("ALLOWED_CLIENT_IDS")
         return policy(
             logger,
             token_schema,
@@ -122,6 +123,9 @@ def __instantiate_authentication_policy(policy_module_name, policy, logger):
             os.getenv("STATIC_PUBLIC_KEY"),
             allowed_issuers.split(",") if allowed_issuers else None,
             allow_anonymous_users,
+            allowed_client_ids=(
+                allowed_client_ids.split(",") if allowed_client_ids else None
+            ),
         )
     if policy_module_name == "token_based_policies.tenant_token_roles_policy":
         token_schema = __load_token_schema()
