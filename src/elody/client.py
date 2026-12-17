@@ -121,7 +121,7 @@ class Client:
             case "json":
                 return response.json()
             case "text":
-                return response.text.strip()
+                return f"{response.text.strip()}&low_priority=true"
             case _:
                 return response.json()
 
