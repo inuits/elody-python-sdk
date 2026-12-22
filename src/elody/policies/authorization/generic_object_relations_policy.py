@@ -85,7 +85,7 @@ class PutRequestRules:
         content = g.get("content") or request.json
         content = get_content(item, request, {"relations": content})
         return handle_single_item_request(
-            user_context, item, permissions, "update", content
+            user_context, item, permissions, "update", content, replace="lists"
         )
 
 

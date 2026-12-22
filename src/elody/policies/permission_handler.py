@@ -172,6 +172,7 @@ def handle_single_item_request(
     request_body: dict = {},
     *,
     key_to_check=None,
+    replace=False,
 ):
     try:
         item, flat_item, object_lists, restrictions_schema = (
@@ -195,6 +196,8 @@ def handle_single_item_request(
             object_lists,
             flatten_dict(object_lists, request_body),
             key_to_check=key_to_check,
+            request_body=request_body,
+            replace=replace,
         )
     except Exception as exception:
         log.debug(
@@ -302,14 +305,30 @@ def __is_allowed_to_crud_item_keys(
     flat_request_body: dict = {},
     *,
     key_to_check=None,
+    request_body=None,
+    replace=False,
 ):
     user_context.bag["restricted_keys"] = []
     restrictions = restrictions_schema.get("key_restrictions", {})
+    element_identities = restrictions_schema.get("element_identity", {})
 
     for restricted_key, restricting_conditions in restrictions.items():
         restricted_key = (
             restricted_key.split(":")[1].removeprefix("!").removeprefix("?")
         )
+        if ELEMENT_MARKER in restricted_key and crud == "update":
+            __restrict_element_keys_on_write(
+                user_context,
+                item,
+                flat_item,
+                restricted_key,
+                restricting_conditions,
+                element_identities.get(restricted_key.partition(ELEMENT_MARKER)[0]),
+                object_lists,
+                request_body or {},
+                replace,
+            )
+            continue
         if ELEMENT_MARKER in restricted_key:
             restrict_keys_per_element(
                 user_context,
@@ -364,8 +383,172 @@ def __is_allowed_to_crud_item_keys(
                 if value is not None and value != flat_item.get(restricted_key):
                     user_context.bag["restricted_keys"].append(restricted_key)
 
+    if crud == "update" and "writable_keys" in restrictions_schema:
+        ignored = SERVER_MANAGED_KEYS | set(
+            restrictions_schema.get("server_managed_keys", [])
+        )
+        changes = (
+            ["*"]
+            if replace == "lists"
+            else __changed_keys(
+                __comparable(item, ignored),
+                __comparable(request_body or {}, ignored),
+                "",
+                element_identities,
+                replace == "document",
+            )
+        )
+        writable_keys = set(restrictions_schema["writable_keys"])
+        unwritable = [key for key in changes if key not in writable_keys]
+        user_context.bag["restricted_keys"].extend(unwritable if changes else ["*"])
+
     user_context.bag["requested_item"] = item
     return len(user_context.bag["restricted_keys"]) == 0
+
+
+def __get_nested(data, dotted_key):
+    for key in dotted_key.split("."):
+        data = data.get(key) if isinstance(data, dict) else None
+        if data is None:
+            return None
+    return data
+
+
+def __index_elements(elements, identity):
+    indexed = {}
+    for element in elements if isinstance(elements, list) else []:
+        if isinstance(element, dict):
+            indexed.setdefault(element.get(identity), element)
+    return indexed
+
+
+def __restrict_element_keys_on_write(
+    user_context: UserContext,
+    item,
+    flat_item,
+    restricted_key,
+    restricting_conditions,
+    identity,
+    object_lists,
+    request_body,
+    replace,
+):
+    list_key, _, element_key = restricted_key.partition(f"{ELEMENT_MARKER}.")
+    requested = __get_nested(request_body, list_key)
+    if requested is None and replace != "document":
+        return
+    stored_elements = __index_elements(__get_nested(item, list_key), identity)
+    requested_elements = __index_elements(requested, identity)
+    if (
+        not identity
+        or None in requested_elements
+        or len(requested_elements) != len(requested or [])
+    ):
+        user_context.bag["restricted_keys"].append(restricted_key)
+        return
+
+    for element_id in {*stored_elements, *requested_elements}:
+        stored_element = stored_elements.get(element_id)
+        requested_element = requested_elements.get(element_id)
+        if not replace and (
+            requested_element is None or element_key not in requested_element
+        ):
+            continue
+        before = (stored_element or {}).get(element_key)
+        after = (requested_element or {}).get(element_key)
+        if before == after:
+            continue
+        if stored_element is None or __element_matches_conditions(
+            user_context,
+            stored_element,
+            flat_item,
+            list_key,
+            restricting_conditions,
+            object_lists,
+        ):
+            user_context.bag["restricted_keys"].append(restricted_key)
+            return
+
+
+def __element_matches_conditions(
+    user_context, element, flat_item, list_key, restricting_conditions, object_lists
+):
+    flat_element = flatten_dict(object_lists, element)
+    for condition_key, condition_values in restricting_conditions.items():
+        try:
+            condition_match = __item_value_in_values(
+                flat_element if ELEMENT_MARKER in condition_key else flat_item,
+                __scope_condition_key_to_element(condition_key, list_key),
+                deepcopy(condition_values),
+                {},
+                user_context,
+            )
+        except Exception:
+            condition_match = True
+        if not condition_match:
+            return False
+    return True
+
+
+SERVER_MANAGED_KEYS = {"_id", "audit", "service_audit", "document_version"}
+
+
+def __comparable(value, ignored, in_list=False):
+    if isinstance(value, dict):
+        return {
+            key: __comparable(child, ignored, in_list)
+            for key, child in value.items()
+            if key not in ignored and not (in_list and child in (None, {}))
+        }
+    if isinstance(value, list):
+        return [__comparable(child, ignored, True) for child in value]
+    return value
+
+
+def __changed_keys(stored, requested, path, element_identities, replace=False):
+    if requested == {} and stored not in (None, {}):
+        return [path]
+    if isinstance(requested, dict):
+        keys = list(requested)
+        if replace and isinstance(stored, dict):
+            keys += [key for key in stored if key not in requested]
+        changes = []
+        for key in keys:
+            changes.extend(
+                __changed_keys(
+                    stored.get(key) if isinstance(stored, dict) else None,
+                    requested.get(key),
+                    f"{path}.{key}" if path else key,
+                    element_identities,
+                    replace,
+                )
+            )
+        return changes
+
+    identity = element_identities.get(path)
+    if not (identity and isinstance(requested, list)):
+        unchanged = requested == stored or (
+            requested in (None, {}) and stored in (None, {})
+        )
+        return [] if unchanged else [path]
+
+    changes = []
+    stored_elements = __index_elements(stored, identity)
+    requested_elements = __index_elements(requested, identity)
+    if len(requested_elements) != len(requested) or (
+        replace and set(stored_elements) - set(requested_elements)
+    ):
+        changes.append(f"{path}{ELEMENT_MARKER}")
+    for element_id, element in requested_elements.items():
+        stored_element = stored_elements.get(element_id)
+        if stored_element is None:
+            changes.append(f"{path}{ELEMENT_MARKER}")
+            continue
+        keys = set(element) | (set(stored_element) if replace else set())
+        for key in keys - {identity}:
+            if element.get(key) != stored_element.get(key):
+                changes.append(f"{path}{ELEMENT_MARKER}.{key}")
+    return changes
 
 
 def restrict_keys_per_element(
