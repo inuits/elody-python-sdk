@@ -236,7 +236,7 @@ def init_digipolis_csv_object(csv):
                 "file_identifier",
                 "publication_status",
                 "mediafile_copyright_color",
-                "mediafile_description" "license",
+                "mediafile_descriptionlicense",
                 "photographer",
                 "publication_status",
                 "back_office",

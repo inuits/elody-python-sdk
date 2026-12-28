@@ -31,8 +31,10 @@ class BearerApiKeyPolicy(BaseAuthenticationPolicy):
 
         crud = get_object_configuration_mapper().get("token").crud()
         api_key_hash = hash_api_key(authorization.removeprefix("Bearer ").strip())
-        token = StorageManager().get_db_engine().get_item_from_collection_by_id(
-            crud["collection"], api_key_hash
+        token = (
+            StorageManager()
+            .get_db_engine()
+            .get_item_from_collection_by_id(crud["collection"], api_key_hash)
         )
         if not token:
             raise Unauthorized("Invalid API key")

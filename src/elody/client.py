@@ -17,6 +17,7 @@ class Client:
         proxy=None,
         *,
         elody_storage_api_url=None,
+        proxy_external_mediafile_download=None,
     ):
         self.elody_collection_url = elody_collection_url or environ.get(
             "ELODY_COLLECTION_URL", None
@@ -33,6 +34,12 @@ class Client:
             self.proxies = {
                 "https": proxy,
                 "http": proxy,
+            }
+        self.proxies_external_mediafile_download = None
+        if proxy_external_mediafile_download:
+            self.proxies_external_mediafile_download = {
+                "https": proxy_external_mediafile_download,
+                "http": proxy_external_mediafile_download,
             }
 
     def __create_mediafile(self, entity_id, mediafile):
@@ -275,7 +282,9 @@ class Client:
                 with requests.get(
                     file_url,
                     headers=download_headers,
-                    proxies=self.proxies,
+                    proxies=self.proxies_external_mediafile_download
+                    if self.proxies_external_mediafile_download is not None
+                    else self.proxies,
                     stream=True,
                     timeout=None,
                 ) as mediafile_stream:

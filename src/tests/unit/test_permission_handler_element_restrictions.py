@@ -37,7 +37,14 @@ def restrict(item, restricted_key, conditions, crud="read"):
     from elody.util import flatten_dict
 
     restrict_keys_per_element(
-        UserContext(), item, flatten_dict({}, item), restricted_key, conditions, crud, {}, {}
+        UserContext(),
+        item,
+        flatten_dict({}, item),
+        restricted_key,
+        conditions,
+        crud,
+        {},
+        {},
     )
     return item
 

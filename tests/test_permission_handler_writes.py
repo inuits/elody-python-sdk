@@ -195,15 +195,14 @@ def test_replace_that_drops_another_venues_flag_is_denied():
 
 def test_replace_of_only_the_venues_is_denied():
     assert not may_update(
-        relations_patch({"value": OTHER}, {"value": OWN, "past": True}), replace="document"
+        relations_patch({"value": OTHER}, {"value": OWN, "past": True}),
+        replace="document",
     )
 
 
 def test_writable_keys_without_element_identity_deny_list_changes():
     restrictions = {"writable_keys": ["properties.ref_venues[].past"]}
-    assert not may_update(
-        relations_patch({"value": OWN, "past": True}), restrictions
-    )
+    assert not may_update(relations_patch({"value": OWN, "past": True}), restrictions)
 
 
 def test_element_key_restriction_alone_still_denies_another_venue():
@@ -259,7 +258,9 @@ ELEMENT_ONLY = {
 @pytest.mark.parametrize("crud", ["create", "delete"])
 def test_element_key_restrictions_are_still_refused_on_create_and_delete(crud):
     with pytest.raises(Exception):
-        may_update(relations_patch({"value": OWN, "past": True}), ELEMENT_ONLY, crud=crud)
+        may_update(
+            relations_patch({"value": OWN, "past": True}), ELEMENT_ONLY, crud=crud
+        )
 
 
 def test_element_check_refuses_duplicate_entries():
@@ -296,12 +297,17 @@ def test_replace_may_omit_extra_server_managed_keys_from_the_rule():
     document = full_replace(item, {"value": OTHER}, {"value": OWN, "past": True})
     del document["date_updated"], document["relations"]
     assert not may_update(document, item=item, replace="document")
-    restrictions = {**VENUE_UPDATE, "server_managed_keys": ["date_updated", "relations"]}
+    restrictions = {
+        **VENUE_UPDATE,
+        "server_managed_keys": ["date_updated", "relations"],
+    }
     assert may_update(document, restrictions, item=item, replace="document")
 
 
 def test_replacing_only_some_lists_is_denied_under_writable_keys():
-    assert not may_update(relations_patch({"value": OWN, "past": True}), replace="lists")
+    assert not may_update(
+        relations_patch({"value": OWN, "past": True}), replace="lists"
+    )
 
 
 def test_replacing_other_lists_leaves_venue_flags_alone():

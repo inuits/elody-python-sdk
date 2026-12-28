@@ -84,8 +84,12 @@ service the same way.
 from elody.observability import init_observability, record_exception, traced_rabbit
 
 app = Flask(__name__)
-init_observability(app)  # Flask and outgoing requests; metrics; the root logger's records
-rabbit = traced_rabbit(amqpstorm_flask.RabbitMQ(...))  # before its queues are registered
+init_observability(
+    app
+)  # Flask and outgoing requests; metrics; the root logger's records
+rabbit = traced_rabbit(
+    amqpstorm_flask.RabbitMQ(...)
+)  # before its queues are registered
 ```
 
 Nothing is sent unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set and `OTEL_SDK_DISABLED`

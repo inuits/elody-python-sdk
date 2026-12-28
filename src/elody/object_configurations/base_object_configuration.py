@@ -18,11 +18,7 @@ class BaseObjectConfiguration(ABC):
             ),
             "creation_preparer": lambda post_body, **kwargs: post_body,
             "creator": lambda post_body, **kwargs: post_body,
-            "document_content_patcher": lambda *,
-            document,
-            content,
-            overwrite=False,
-            **kwargs: (
+            "document_content_patcher": lambda *, document, content, overwrite=False, **kwargs: (
                 self._document_content_patcher(
                     document=document,
                     content=content,
@@ -30,8 +26,9 @@ class BaseObjectConfiguration(ABC):
                     **kwargs,
                 )
             ),
-            "document_exception_message_constructor": lambda exception,
-            fallback_message: (fallback_message),
+            "document_exception_message_constructor": lambda exception, fallback_message: (
+                fallback_message
+            ),
             "nested_matcher_builder": lambda object_lists, keys_info, value, **kwargs: (
                 self.__build_nested_matcher(object_lists, keys_info, value, **kwargs)
             ),

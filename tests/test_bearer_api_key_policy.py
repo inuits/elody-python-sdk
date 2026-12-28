@@ -35,9 +35,9 @@ def tokens(monkeypatch):
     )
     storage_manager = MagicMock()
     storage_manager.return_value.get_db_engine.return_value.get_item_from_collection_by_id.side_effect = (
-        lambda collection, id: stored_tokens.get(id)
-        if collection == "tokens_actual"
-        else None
+        lambda collection, id: (
+            stored_tokens.get(id) if collection == "tokens_actual" else None
+        )
     )
     monkeypatch.setattr(bearer_api_key_policy, "StorageManager", storage_manager)
     return stored_tokens, crud["set_last_used_time"]
