@@ -234,13 +234,18 @@ class Client:
         print(upload_location)
 
         parsed_upload_location = urlparse(upload_location)
-        mediafile_id = parse_qs(parsed_upload_location.query).get("id", [None])[0]
+        upload_query = parse_qs(parsed_upload_location.query)
+        mediafile_id = upload_query.get("id", [None])[0]
         if not mediafile_id:
             raise ValueError(f"Could not extract mediafile_id from {upload_location}")
+        ticket_id = upload_query.get("ticket_id", [None])[0]
 
         response = requests.post(
             f"{self.elody_storage_api_url}/upload/init-stream",
-            params={"mediafile_id": mediafile_id},
+            params={
+                "mediafile_id": mediafile_id,
+                **({"ticket_id": ticket_id} if ticket_id else {}),
+            },
             headers=self.headers,
             proxies=self.proxies,
         )
